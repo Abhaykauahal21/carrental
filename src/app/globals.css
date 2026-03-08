@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #FDF8F1; /* Soft beige */
-  --foreground: #1A1A1A; /* Dark gray */
-  --accent: #EBC06D; /* Gold/Yellow */
+  --background: #FDF8F1;
+  /* Soft beige */
+  --foreground: #1A1A1A;
+  /* Dark gray */
+  --accent: #EBC06D;
+  /* Gold/Yellow */
   --card-bg: #FFFFFF;
   --muted: #6B7280;
 }
@@ -14,9 +17,9 @@
   --color-accent: var(--accent);
   --color-card: var(--card-bg);
   --color-muted: var(--muted);
-  
+
   --font-sans: "Inter", var(--font-geist-sans);
-  
+
   --radius-xl: 1.5rem;
   --radius-2xl: 2rem;
 }
@@ -42,3 +45,24 @@ body {
   box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.15);
 }
 
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+@keyframes light-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  50% {
+    transform: translateX(100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-light-sweep {
+  animation: light-sweep 3s ease-in-out infinite;
+}
