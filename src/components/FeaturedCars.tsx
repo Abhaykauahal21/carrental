@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { Tag, Zap, Gauge, Flame, Wind } from "lucide-react";
-import { useRef, useEffect } from "react";
 import Link from "next/link";
-import { cars } from "@/data/cars";
+import { useState, useEffect, useRef } from "react";
+import { apiFetch, resolveImageUrl } from "@/lib/api";
+import { Car } from "@/types";
 import { motion, useMotionValue, useTransform, useSpring as useFramerSpring, useScroll } from "framer-motion";
 import Magnetic from "./Magnetic";
 
@@ -32,7 +33,19 @@ export default function FeaturedCars() {
     // Scroll Transform for watermark
     const watermarkY = useTransform(scrollYProgress, [0, 1], [100, -100]);
 
+    const [cars, setCars] = useState<Car[]>([]);
+
     useEffect(() => {
+        const fetchCars = async () => {
+            try {
+                const data = await apiFetch('/cars');
+                setCars(data);
+            } catch (err) {
+                console.error("Failed to fetch featured cars", err);
+            }
+        };
+        fetchCars();
+
         const handleMouseMove = (e: MouseEvent) => {
             mouseX.set(e.clientX);
             mouseY.set(e.clientY);
@@ -86,7 +99,7 @@ export default function FeaturedCars() {
 
                     {cars.slice(0, 4).map((car) => (
 
-                        <SwiperSlide key={car.id}>
+                        <SwiperSlide key={car._id}>
 
                             <div className="flex flex-col items-center relative">
 
@@ -106,7 +119,7 @@ export default function FeaturedCars() {
                                     className="relative w-full max-w-6xl h-[300px] md:h-[500px] lg:h-[600px] mb-12 z-20"
                                 >
                                     <Image
-                                        src={car.images[0]}
+                                        src={resolveImageUrl(car.images[0])}
                                         alt={car.name}
                                         fill
                                         className="object-contain drop-shadow-[0_60px_60px_rgba(0,0,0,0.2)]"
@@ -139,7 +152,7 @@ export default function FeaturedCars() {
                                             <div className="text-right">
                                                 <p className="text-[9px] font-black uppercase tracking-[0.3em] text-black/30 mb-2 leading-none">Price Range</p>
                                                 <div className="flex items-end gap-2">
-                                                    <span className="text-4xl font-black italic tracking-tighter">${car.pricePerDay}</span>
+                                                    <span className="text-4xl font-black italic tracking-tighter">₹{car.pricePerDay.toLocaleString('en-IN')}</span>
                                                     <span className="text-black/30 font-black uppercase text-[9px] mb-2">/ Day</span>
                                                 </div>
                                             </div>
@@ -172,7 +185,7 @@ export default function FeaturedCars() {
                                     {/* Action Buttons */}
                                     <div className="flex flex-col sm:flex-row gap-8 pt-8 border-t border-black/5">
                                         <Magnetic>
-                                            <Link href={`/booking/${car.id}`} className="block w-full">
+                                            <Link href={`/booking/${car._id}`} className="block w-full">
                                                 <button className="relative group overflow-hidden w-full py-5 rounded-[2rem] bg-black text-white font-black uppercase text-[10px] tracking-[0.3em] transition-all hover:scale-105 shadow-2xl">
                                                     <span className="relative z-10">Instant Reserve</span>
                                                     <div className="absolute inset-0 bg-yellow-500 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[0.16, 1, 0.3, 1]" />
@@ -182,7 +195,7 @@ export default function FeaturedCars() {
                                         </Magnetic>
 
                                         <Magnetic>
-                                            <Link href={`/cars/${car.id}`} className="block w-full">
+                                            <Link href={`/cars/${car._id}`} className="block w-full">
                                                 <button className="w-full py-5 rounded-[2rem] border border-black/10 bg-white font-black uppercase text-[10px] tracking-[0.3em] text-black hover:bg-black/5 transition-all">
                                                     Full Specifications
                                                 </button>

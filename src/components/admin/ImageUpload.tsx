@@ -5,9 +5,16 @@ import { Upload, X, Image as ImageIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 
-export default function ImageUpload({ images, setImages, maxImages = 5 }: { images: string[]; setImages: React.Dispatch<React.SetStateAction<string[]>>; maxImages?: number }) {
+interface ImageUploadProps {
+    images: File[];
+    setImages: React.Dispatch<React.SetStateAction<File[]>>;
+    maxImages?: number;
+}
+
+export default function ImageUpload({ images, setImages, maxImages = 5 }: ImageUploadProps) {
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [previews, setPreviews] = useState<string[]>([]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
@@ -18,12 +25,14 @@ export default function ImageUpload({ images, setImages, maxImages = 5 }: { imag
         const remainingSlots = maxImages - images.length;
         const filesToAdd = files.slice(0, remainingSlots);
 
+        setImages(prev => [...prev, ...filesToAdd].slice(0, maxImages));
+
         filesToAdd.forEach((file) => {
             const reader = new FileReader();
             reader.onloadend = () => {
                 const result = reader.result;
                 if (typeof result === "string") {
-                    setImages((prev) => [...prev, result].slice(0, maxImages));
+                    setPreviews((prev) => [...prev, result].slice(0, maxImages));
                 }
             };
             reader.readAsDataURL(file);
@@ -32,6 +41,7 @@ export default function ImageUpload({ images, setImages, maxImages = 5 }: { imag
 
     const removeImage = (index: number) => {
         setImages(images.filter((_, i) => i !== index));
+        setPreviews(previews.filter((_, i) => i !== index));
     };
 
     const onDragOver = (e: React.DragEvent) => {
@@ -85,7 +95,7 @@ export default function ImageUpload({ images, setImages, maxImages = 5 }: { imag
             {/* Previews */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
                 <AnimatePresence>
-                    {images.map((img, i) => (
+                    {previews.map((img, i) => (
                         <motion.div
                             key={i}
                             initial={{ opacity: 0, scale: 0.8 }}

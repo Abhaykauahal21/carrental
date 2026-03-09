@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Calendar, MapPin, Phone, User, FileText, Upload, ChevronRight, CheckCircle2 } from "lucide-react";
-import { Car } from "@/data/cars";
+import { X, Calendar, MapPin, Phone, User, ChevronRight, CheckCircle2, ChevronDown, Mail } from "lucide-react";
+import { Car } from "@/types";
+import { apiFetch, resolveImageUrl } from "@/lib/api";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
@@ -18,21 +19,79 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
     const router = useRouter();
     const [formData, setFormData] = useState({
         fullName: "",
+        email: "",
         mobile: "",
         pickupLocation: "",
         pickupDate: "",
         returnDate: "",
-        notes: ""
+        driverOption: "Self Drive" as "Self Drive" | "With Driver",
     });
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleNext = () => setStep(step + 1);
     const handleBack = () => setStep(step - 1);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        // Skip actual document upload logic for UI only
-        onClose();
-        router.push("/booking-summary");
+        setIsSubmitting(true);
+
+        try {
+            // 1. Create Booking & Razorpay Order
+            const { booking, razorpayOrder } = await apiFetch('/bookings', {
+                method: 'POST',
+                body: JSON.stringify({
+                    carId: car._id,
+                    customer: {
+                        name: formData.fullName,
+                        email: formData.email,
+                        phone: formData.mobile
+                    },
+                    pickupLocation: formData.pickupLocation,
+                    dropLocation: formData.pickupLocation, // Using pickup for now as simplified drop
+                    pickupDate: formData.pickupDate,
+                    returnDate: formData.returnDate,
+                    driverOption: formData.driverOption
+                })
+            });
+
+            // 2. Open Razorpay Checkouts
+            const options = {
+                key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+                amount: razorpayOrder.amount,
+                currency: razorpayOrder.currency,
+                name: "Elite Car Rental",
+                description: `Booking for ${car.brand} ${car.name}`,
+                order_id: razorpayOrder.id,
+                handler: async function (response: any) {
+                    try {
+                        await apiFetch('/bookings/verify', {
+                            method: 'POST',
+                            body: JSON.stringify(response)
+                        });
+                        router.push(`/payment?status=success&bookingId=${booking._id}`);
+                        onClose();
+                    } catch (err) {
+                        console.error('Verification failed:', err);
+                        router.push(`/payment?status=failed`);
+                    }
+                },
+                prefill: {
+                    name: formData.fullName,
+                    email: formData.email,
+                    contact: formData.mobile
+                },
+                theme: { color: "#EAB308" }
+            };
+
+            const rzp = new (window as any).Razorpay(options);
+            rzp.open();
+
+        } catch (error) {
+            console.error('Booking failed:', error);
+            alert('Something went wrong. Please try again.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     if (!isOpen) return null;
@@ -63,12 +122,12 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                             <h3 className="text-2xl font-black text-black uppercase leading-tight">{car.name}</h3>
                         </div>
                         <div className="relative aspect-video mb-6">
-                            <Image src={car.images[0]} alt={car.name} fill className="object-contain" />
+                            <Image src={resolveImageUrl(car.images[0])} alt={car.name} fill className="object-contain" />
                         </div>
                         <div className="space-y-4">
                             <div className="flex justify-between items-center py-3 border-b border-black/5">
                                 <span className="text-gray-400 text-sm font-bold uppercase">Price</span>
-                                <span className="text-black font-black">${car.pricePerDay}/day</span>
+                                <span className="text-black font-black">₹{car.pricePerDay.toLocaleString('en-IN')}/day</span>
                             </div>
                             <div className="flex justify-between items-center py-3 border-b border-black/5">
                                 <span className="text-gray-400 text-sm font-bold uppercase">Transmission</span>
@@ -76,8 +135,8 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                             </div>
                         </div>
                         <div className="mt-auto py-6 px-4 bg-yellow-400 rounded-2xl text-center">
-                            <p className="text-black/60 text-xs font-bold uppercase mb-1 tracking-tighter">Total Estimated</p>
-                            <p className="text-black text-2xl font-black">${car.pricePerDay * 2}+</p>
+                            <p className="text-black/60 text-xs font-bold uppercase mb-1 tracking-tighter">Premium Experience</p>
+                            <p className="text-black text-2xl font-black">Elite Fleet</p>
                         </div>
                     </div>
 
@@ -124,6 +183,17 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                                             />
                                         </div>
                                         <div className="relative">
+                                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                            <input
+                                                required
+                                                type="email"
+                                                placeholder="Email Address"
+                                                className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:border-black outline-none transition-all font-medium"
+                                                value={formData.email}
+                                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="relative">
                                             <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                                             <input
                                                 required
@@ -138,10 +208,10 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                                     <button
                                         type="button"
                                         onClick={handleNext}
-                                        disabled={!formData.fullName || !formData.mobile}
+                                        disabled={!formData.fullName || !formData.email || !formData.mobile}
                                         className="w-full py-5 bg-black text-white rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-2 mt-8 disabled:opacity-50"
                                     >
-                                        Next Component <ChevronRight size={18} />
+                                        Next <ChevronRight size={18} />
                                     </button>
                                 </motion.div>
                             )}
@@ -165,29 +235,36 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                                                 <option value="">Select Pickup Location</option>
                                                 <option value="Airport">International Airport</option>
                                                 <option value="Downtown">Downtown Showroom</option>
-                                                <option value="Hotel">Grand Hyatt Hotel</option>
+                                                <option value="Hotel">Hotel / Residence</option>
                                             </select>
+                                            <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={18} />
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
-                                            <div className="relative">
-                                                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                                                <input
-                                                    required
-                                                    type="date"
-                                                    className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:border-black outline-none transition-all font-medium"
-                                                    value={formData.pickupDate}
-                                                    onChange={(e) => setFormData({ ...formData, pickupDate: e.target.value })}
-                                                />
+                                            <div className="space-y-1">
+                                                <label className="text-[10px] font-black uppercase text-gray-400 ml-2">Pickup Date</label>
+                                                <div className="relative">
+                                                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                                    <input
+                                                        required
+                                                        type="date"
+                                                        className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:border-black outline-none transition-all font-medium"
+                                                        value={formData.pickupDate}
+                                                        onChange={(e) => setFormData({ ...formData, pickupDate: e.target.value })}
+                                                    />
+                                                </div>
                                             </div>
-                                            <div className="relative">
-                                                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                                                <input
-                                                    required
-                                                    type="date"
-                                                    className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:border-black outline-none transition-all font-medium"
-                                                    value={formData.returnDate}
-                                                    onChange={(e) => setFormData({ ...formData, returnDate: e.target.value })}
-                                                />
+                                            <div className="space-y-1">
+                                                <label className="text-[10px] font-black uppercase text-gray-400 ml-2">Return Date</label>
+                                                <div className="relative">
+                                                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                                    <input
+                                                        required
+                                                        type="date"
+                                                        className="w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-100 rounded-2xl focus:border-black outline-none transition-all font-medium"
+                                                        value={formData.returnDate}
+                                                        onChange={(e) => setFormData({ ...formData, returnDate: e.target.value })}
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -217,21 +294,30 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                                     animate={{ opacity: 1, x: 0 }}
                                     className="space-y-6"
                                 >
-                                    <h2 className="text-3xl font-black text-black uppercase tracking-tighter mb-8">Upload Documents</h2>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div className="p-8 border-2 border-dashed border-gray-100 rounded-[2rem] bg-gray-50/50 flex flex-col items-center text-center group hover:bg-white hover:border-yellow-400 transition-all cursor-pointer">
-                                            <div className="w-16 h-16 rounded-full bg-white shadow-md flex items-center justify-center mb-4 group-hover:scale-110 transition">
-                                                <Upload className="text-yellow-600" />
+                                    <h2 className="text-3xl font-black text-black uppercase tracking-tighter mb-8">Final Review</h2>
+
+                                    <div className="p-8 bg-gray-50 rounded-[2rem] border border-gray-100 space-y-6">
+                                        <div className="flex justify-between items-center bg-white p-4 rounded-xl border border-black/5">
+                                            <span className="text-gray-400 text-xs font-bold uppercase tracking-widest">Driver Mode</span>
+                                            <div className="relative">
+                                                <select
+                                                    className="appearance-none bg-black text-white px-6 py-2 rounded-xl font-bold text-xs uppercase cursor-pointer pr-10"
+                                                    value={formData.driverOption}
+                                                    onChange={(e) => setFormData({ ...formData, driverOption: e.target.value as any })}
+                                                >
+                                                    <option value="Self Drive">Self Drive</option>
+                                                    <option value="With Driver">With Driver</option>
+                                                </select>
+                                                <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-white" />
                                             </div>
-                                            <p className="font-bold text-sm uppercase">Driving License</p>
-                                            <p className="text-xs text-gray-400 mt-1">PDF or JPEG (Max 5MB)</p>
                                         </div>
-                                        <div className="p-8 border-2 border-dashed border-gray-100 rounded-[2rem] bg-gray-50/50 flex flex-col items-center text-center group hover:bg-white hover:border-yellow-400 transition-all cursor-pointer">
-                                            <div className="w-16 h-16 rounded-full bg-white shadow-md flex items-center justify-center mb-4 group-hover:scale-110 transition">
-                                                <Upload className="text-yellow-600" />
+
+                                        <div className="space-y-2">
+                                            <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">Pricing Overview</p>
+                                            <div className="flex justify-between">
+                                                <span className="text-sm font-medium">Rental Charges</span>
+                                                <span className="font-black italic">₹{car.pricePerDay.toLocaleString('en-IN')} / day</span>
                                             </div>
-                                            <p className="font-bold text-sm uppercase">Aadhar Card</p>
-                                            <p className="text-xs text-gray-400 mt-1">PDF or JPEG (Max 5MB)</p>
                                         </div>
                                     </div>
 
@@ -245,9 +331,10 @@ export default function BookingModal({ car, isOpen, onClose }: BookingModalProps
                                         </button>
                                         <button
                                             type="submit"
-                                            className="flex-1 py-5 bg-yellow-400 text-black rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:scale-[1.02] shadow-xl"
+                                            disabled={isSubmitting}
+                                            className="flex-1 py-5 bg-yellow-400 text-black rounded-2xl font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:scale-[1.02] shadow-xl disabled:opacity-50"
                                         >
-                                            Complete Booking <CheckCircle2 size={18} />
+                                            {isSubmitting ? "Processing..." : <>Pay Now & Book <CheckCircle2 size={18} /></>}
                                         </button>
                                     </div>
                                 </motion.div>

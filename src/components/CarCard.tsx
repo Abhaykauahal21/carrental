@@ -4,7 +4,8 @@ import Image from "next/image";
 import { Gauge, Settings2, Users, Fuel, Tag, ArrowRight, ArrowUpRight, Star } from "lucide-react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import Link from "next/link";
-import { Car } from "@/data/cars";
+import { Car } from "@/types";
+import { resolveImageUrl } from "@/lib/api";
 import Magnetic from "./Magnetic";
 
 interface CarCardProps {
@@ -63,7 +64,7 @@ export default function CarCard({ car, index = 0 }: CarCardProps) {
                     className="relative w-full h-full p-8"
                 >
                     <Image
-                        src={car.images[0]}
+                        src={resolveImageUrl(car.images[0])}
                         alt={car.name}
                         fill
                         className="object-contain p-8 transition-all duration-[1.5s] ease-[0.16, 1, 0.3, 1] group-hover:scale-110 group-hover:-translate-y-4 group-hover:drop-shadow-[0_40px_40px_rgba(0,0,0,0.25)] drop-shadow-[0_20px_20px_rgba(0,0,0,0.1)]"
@@ -90,8 +91,8 @@ export default function CarCard({ car, index = 0 }: CarCardProps) {
                     </div>
                     <div className="text-right">
                         <div className="text-black leading-none">
-                            <span className="text-sm font-black mr-1 uppercase tracking-tighter">$</span>
-                            <span className="text-4xl font-black tracking-tighter italic">{car.pricePerDay}</span>
+                            <span className="text-sm font-black mr-1 uppercase tracking-tighter">₹</span>
+                            <span className="text-4xl font-black tracking-tighter italic">{car.pricePerDay.toLocaleString('en-IN')}</span>
                         </div>
                         <span className="text-gray-400 text-[8px] font-black uppercase tracking-[0.4em] block mt-1">/24 Hours</span>
                     </div>
@@ -114,13 +115,13 @@ export default function CarCard({ car, index = 0 }: CarCardProps) {
 
                 {/* Action Buttons */}
                 <div className="flex gap-4 mt-auto">
-                    <Link href={`/cars/${car.id}`} className="flex-1">
+                    <Link href={`/cars/${car._id}`} className="flex-1">
                         <button className="w-full py-5 rounded-[2rem] border border-black/5 bg-gray-50 font-black uppercase text-[9px] tracking-[0.3em] hover:bg-black hover:text-white transition-all duration-500">
                             View Details
                         </button>
                     </Link>
                     <Magnetic>
-                        <Link href={`/booking/${car.id}`} className="block">
+                        <Link href={`/booking/${car._id}`} className="block">
                             <button className="relative group/btn overflow-hidden px-8 py-5 rounded-[2rem] bg-black text-white font-black uppercase text-[9px] tracking-[0.3em] shadow-xl flex items-center gap-3">
                                 <span className="relative z-10">Rent</span>
                                 <ArrowUpRight size={18} className="relative z-10 text-yellow-500 transform group-hover/btn:translate-x-1 group-hover/btn:-translate-y-1 transition-transform" />

@@ -2,14 +2,46 @@
 
 import { motion } from "framer-motion";
 import { Search, Calendar, MapPin, ExternalLink } from "lucide-react";
+import Link from "next/link";
+
+import { useState, useEffect } from "react";
+import { adminApiFetch, resolveImageUrl } from "@/lib/api";
+import { Booking } from "@/types";
 
 export default function AdminBookingsPage() {
-    const bookings = [
-        { id: "#RT-992104", customer: "John Smith", car: "Porsche 911", date: "Oct 16 - 18", status: "Confirmed", amount: "$685.00" },
-        { id: "#RT-992105", customer: "Sarah Lee", car: "Lamborghini Urus", date: "Oct 20 - 22", status: "Pending", amount: "$495.00" },
-        { id: "#RT-992106", customer: "Mike Ross", car: "Range Rover", date: "Oct 15 - 19", status: "Active", amount: "$920.00" },
-        { id: "#RT-992107", customer: "Emma Stone", car: "Tesla Model S", date: "Oct 24 - 26", status: "Confirmed", amount: "$545.00" },
-    ];
+    const [bookings, setBookings] = useState<Booking[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [searchQuery, setSearchQuery] = useState("");
+
+    const fetchBookings = async () => {
+        try {
+            const data = await adminApiFetch('/bookings');
+            setBookings(data);
+        } catch (error) {
+            console.error('Failed to fetch bookings:', error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchBookings();
+    }, []);
+
+    const filteredBookings = bookings.filter(booking =>
+        booking.customer.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (typeof booking.car === 'object' && booking.car.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        booking._id.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+
+    if (isLoading) return (
+        <div className="min-h-[60vh] flex items-center justify-center">
+            <div className="flex flex-col items-center gap-4">
+                <div className="w-12 h-12 border-4 border-black border-t-transparent rounded-full animate-spin"></div>
+                <p className="font-black uppercase text-xs tracking-widest text-gray-400">Loading Reservations...</p>
+            </div>
+        </div>
+    );
 
     return (
         <div className="space-y-10">
@@ -20,7 +52,13 @@ export default function AdminBookingsPage() {
                 </div>
                 <div className="bg-white px-6 py-3 rounded-2xl border border-gray-100 flex items-center gap-3 w-full md:w-80">
                     <Search size={18} className="text-gray-400" />
-                    <input type="text" placeholder="Search bookings..." className="bg-transparent border-none outline-none font-bold text-sm w-full" />
+                    <input
+                        type="text"
+                        placeholder="Search bookings..."
+                        className="bg-transparent border-none outline-none font-bold text-sm w-full"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                 </div>
             </header>
 
@@ -38,35 +76,51 @@ export default function AdminBookingsPage() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
-                        {bookings.map((booking, i) => (
+                        {filteredBookings.map((booking, i) => (
                             <motion.tr
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
                                 transition={{ delay: i * 0.05 }}
-                                key={booking.id}
+                                key={booking._id}
                                 className="group hover:bg-gray-50/50 transition-colors"
                             >
-                                <td className="px-8 py-6 font-bold text-gray-400 text-xs">{booking.id}</td>
-                                <td className="px-8 py-6 font-black uppercase text-sm">{booking.customer}</td>
-                                <td className="px-8 py-6 font-bold text-sm">{booking.car}</td>
+                                <td className="px-8 py-6 font-bold text-gray-400 text-xs">#{booking._id.slice(-6).toUpperCase()}</td>
+                                <td className="px-8 py-6 font-black uppercase text-sm">{booking.customer.name}</td>
                                 <td className="px-8 py-6">
-                                    <div className="flex items-center gap-2 text-xs font-bold text-gray-400">
-                                        <Calendar size={14} /> {booking.date}
+                                    <div className="flex items-center gap-3">
+                                        {typeof booking.car === 'object' && booking.car.images?.[0] && (
+                                            <div className="w-10 h-6 relative bg-gray-50 rounded-lg overflow-hidden">
+                                                <img src={resolveImageUrl(booking.car.images[0])} alt="" className="w-full h-full object-contain" />
+                                            </div>
+                                        )}
+                                        <span className="font-bold text-sm">{typeof booking.car === 'object' ? booking.car.name : 'Unknown'}</span>
                                     </div>
                                 </td>
-                                <td className="px-8 py-6 font-black text-sm">{booking.amount}</td>
+                                <td className="px-8 py-6">
+                                    <div className="flex flex-col gap-1 text-[10px] font-bold text-gray-400">
+                                        <div className="flex items-center gap-1">
+                                            <Calendar size={12} /> {new Date(booking.pickupDate).toLocaleDateString()}
+                                        </div>
+                                        <div className="flex items-center gap-1 pl-4">
+                                            to {new Date(booking.returnDate).toLocaleDateString()}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td className="px-8 py-6 font-black text-sm">₹{booking.totalAmount.toLocaleString('en-IN')}</td>
                                 <td className="px-8 py-6">
                                     <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${booking.status === 'Pending' ? 'bg-orange-50 text-orange-600 border-orange-100' :
-                                            booking.status === 'Active' ? 'bg-blue-50 text-blue-600 border-blue-100' :
-                                                'bg-green-50 text-green-600 border-green-100'
+                                        booking.status === 'Confirmed' ? 'bg-black text-white border-black' :
+                                            'bg-green-50 text-green-600 border-green-100'
                                         }`}>
                                         {booking.status}
                                     </span>
                                 </td>
                                 <td className="px-8 py-6 text-right">
-                                    <button className="p-3 bg-white shadow-sm border border-gray-100 rounded-xl text-gray-400 hover:text-black hover:scale-105 transition-all">
-                                        <ExternalLink size={16} />
-                                    </button>
+                                    <Link href={`/admin/bookings/${booking._id}`}>
+                                        <button className="p-3 bg-white shadow-sm border border-gray-100 rounded-xl text-gray-400 hover:text-black hover:scale-105 transition-all">
+                                            <ExternalLink size={16} />
+                                        </button>
+                                    </Link>
                                 </td>
                             </motion.tr>
                         ))}

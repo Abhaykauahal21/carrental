@@ -6,6 +6,7 @@ import CustomCursor from "@/components/CustomCursor";
 import SmoothScroll from "@/components/SmoothScroll";
 import NoiseGrain from "@/components/NoiseGrain";
 import MouseGlow from "@/components/MouseGlow";
+import Preloader from "@/components/Preloader";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,6 +34,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <SmoothScroll>
+          <Preloader />
           <NoiseGrain />
           <MouseGlow />
           <CustomCursor />
@@ -40,6 +42,7 @@ export default function RootLayout({
             {children}
           </PageTransitions>
         </SmoothScroll>
+        <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
       </body>
     </html>
   );

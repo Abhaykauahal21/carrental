@@ -3,7 +3,8 @@
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CarCard from "@/components/CarCard";
-import { cars } from "@/data/cars";
+import { apiFetch } from "@/lib/api";
+import { Car } from "@/types";
 import { motion } from "framer-motion";
 import { Search, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { useEffect, useState, Suspense, useRef } from "react";
@@ -22,8 +23,24 @@ function CarsContent() {
 
     const watermarkY = useTransform(scrollYProgress, [0, 1], [0, 200]);
 
+    const [cars, setCars] = useState<Car[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [activeCategory, setActiveCategory] = useState("All");
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchCars = async () => {
+            try {
+                const data = await apiFetch('/cars');
+                setCars(data);
+            } catch (error) {
+                console.error('Failed to fetch cars:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchCars();
+    }, []);
 
     useEffect(() => {
         if (queryCategory) {
@@ -126,10 +143,15 @@ function CarsContent() {
 
             {/* Cars Grid Section */}
             <section className="py-20 px-6 max-w-7xl mx-auto">
-                {filteredCars.length > 0 ? (
+                {isLoading ? (
+                    <div className="py-40 text-center">
+                        <div className="inline-block w-8 h-8 border-4 border-black border-t-transparent rounded-full animate-spin"></div>
+                        <p className="mt-4 font-black uppercase text-[10px] tracking-widest text-gray-400">Syncing Fleet...</p>
+                    </div>
+                ) : filteredCars.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
                         {filteredCars.map((car, index) => (
-                            <CarCard key={car.id} car={car} index={index} />
+                            <CarCard key={car._id} car={car} index={index} />
                         ))}
                     </div>
                 ) : (

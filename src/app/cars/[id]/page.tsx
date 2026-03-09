@@ -1,19 +1,45 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { cars } from "@/data/cars";
+import { Car } from "@/types";
+import { apiFetch, resolveImageUrl } from "@/lib/api";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { Gauge, Settings2, Users, Fuel, ArrowLeft, CheckCircle2, ShieldCheck, Zap } from "lucide-react";
+import { Gauge, Settings2, Users, Fuel, ArrowLeft, CheckCircle2, Zap } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 export default function CarDetailPage() {
     const params = useParams();
-    const car = cars.find(c => c.id === params.id);
+    const [car, setCar] = useState<Car | null>(null);
     const [activeImage, setActiveImage] = useState(0);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchCar = async () => {
+            if (!params.id) return;
+            try {
+                const data = await apiFetch(`/cars/${params.id}`);
+                setCar(data);
+            } catch (error) {
+                console.error('Failed to fetch car:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchCar();
+    }, [params.id]);
+
+    if (isLoading) return (
+        <div className="h-screen flex items-center justify-center">
+            <div className="flex flex-col items-center gap-4">
+                <div className="w-12 h-12 border-4 border-black border-t-transparent rounded-full animate-spin"></div>
+                <p className="font-black uppercase text-xs tracking-widest text-gray-400">Syncing Details...</p>
+            </div>
+        </div>
+    );
 
     if (!car) return <div className="h-screen flex items-center justify-center">Car not found</div>;
 
@@ -42,7 +68,7 @@ export default function CarDetailPage() {
                             className="relative aspect-[16/10] bg-[#f6f2eb] rounded-[3rem] overflow-hidden"
                         >
                             <Image
-                                src={car.images[activeImage]}
+                                src={resolveImageUrl(car.images[activeImage])}
                                 alt={car.name}
                                 fill
                                 className="object-contain p-12"
@@ -58,7 +84,7 @@ export default function CarDetailPage() {
                                     className={`relative aspect-video rounded-2xl overflow-hidden border-4 transition-all
                                         ${activeImage === i ? "border-yellow-400 shadow-lg" : "border-transparent opacity-50 hover:opacity-100"}`}
                                 >
-                                    <Image src={img} alt={`${car.name} View ${i + 1}`} fill className="object-cover" />
+                                    <Image src={resolveImageUrl(img)} alt={`${car.name} View ${i + 1}`} fill className="object-cover" />
                                 </button>
                             ))}
                         </div>
@@ -108,12 +134,12 @@ export default function CarDetailPage() {
                             <div className="flex flex-col sm:flex-row items-center gap-6 mt-auto">
                                 <div className="flex flex-col">
                                     <div className="flex items-baseline gap-1">
-                                        <span className="text-2xl font-bold text-black">$</span>
-                                        <span className="text-6xl font-black text-black">{car.pricePerDay}</span>
+                                        <span className="text-2xl font-bold text-black">₹</span>
+                                        <span className="text-6xl font-black text-black">{car.pricePerDay.toLocaleString('en-IN')}</span>
                                     </div>
                                     <span className="text-gray-400 text-sm font-bold uppercase">per day</span>
                                 </div>
-                                <Link href={`/booking/${car.id}`} className="flex-1 w-full sm:w-auto">
+                                <Link href={`/booking/${car._id}`} className="flex-1 w-full sm:w-auto">
                                     <button className="w-full py-6 px-12 bg-black text-white rounded-[2rem] font-black uppercase text-lg hover:scale-105 active:scale-95 transition-all shadow-2xl shadow-black/20">
                                         Rent This Car
                                     </button>

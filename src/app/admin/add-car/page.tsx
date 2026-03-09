@@ -2,19 +2,36 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, X, Check, Save, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Plus, X, Check, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { AdminFormSection, AdminInput, AdminSelect, AdminTextarea } from "@/components/admin/AdminForms";
 import ImageUpload from "@/components/admin/ImageUpload";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { adminApiFetch } from "@/lib/api";
 
 export default function AddCarPage() {
     const router = useRouter();
-    const [images, setImages] = useState<string[]>([]);
+    const [images, setImages] = useState<File[]>([]);
     const [isAvailable, setIsAvailable] = useState(true);
     const [features, setFeatures] = useState<string[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showSuccess, setShowSuccess] = useState(false);
+
+    // Form states
+    const [formData, setFormData] = useState({
+        name: "",
+        brand: "BMW",
+        category: "SUV",
+        pricePerDay: "",
+        fuelType: "Petrol",
+        transmission: "Automatic",
+        seats: "4",
+        description: ""
+    });
+
+    const updateField = (field: string, value: string) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+    };
 
     const brands = [
         { label: "BMW", value: "BMW" },
@@ -58,22 +75,57 @@ export default function AddCarPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (images.length === 0) {
+            alert("Please upload at least one image");
+            return;
+        }
+
         setIsSubmitting(true);
 
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        try {
+            const data = new FormData();
+            data.append('name', formData.name);
+            data.append('brand', formData.brand);
+            data.append('category', formData.category);
+            data.append('pricePerDay', formData.pricePerDay);
+            data.append('fuelType', formData.fuelType);
+            data.append('transmission', formData.transmission);
+            data.append('seats', formData.seats);
+            data.append('description', formData.description);
+            data.append('availability', isAvailable.toString());
+            data.append('features', JSON.stringify(features));
 
-        setIsSubmitting(false);
-        setShowSuccess(true);
+            images.forEach((file) => {
+                data.append('images', file);
+            });
 
-        setTimeout(() => {
-            router.push("/admin/cars");
-        }, 3000);
+            // Using fetch directly because adminApiFetch is for JSON
+            const token = localStorage.getItem('adminToken');
+            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/cars`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
+                body: data
+            });
+
+            if (!response.ok) throw new Error('Failed to add car');
+
+            setIsSubmitting(false);
+            setShowSuccess(true);
+
+            setTimeout(() => {
+                router.push("/admin/cars");
+            }, 3000);
+        } catch (error) {
+            console.error('Add car failed:', error);
+            alert('Failed to add car. Please check your inputs.');
+            setIsSubmitting(false);
+        }
     };
 
     return (
         <div className="space-y-10">
-            {/* Success Toast */}
             <AnimatePresence>
                 {showSuccess && (
                     <motion.div
@@ -93,7 +145,6 @@ export default function AddCarPage() {
                 )}
             </AnimatePresence>
 
-            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
                     <Link href="/admin/cars" className="inline-flex items-center gap-2 text-gray-400 hover:text-black font-bold uppercase text-[10px] tracking-widest mb-4 transition-colors">
@@ -106,6 +157,7 @@ export default function AddCarPage() {
                 <div className="flex items-center gap-4">
                     <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Status</span>
                     <button
+                        type="button"
                         onClick={() => setIsAvailable(!isAvailable)}
                         className={`
                             px-6 py-3 rounded-full font-black uppercase text-[10px] tracking-widest transition-all
@@ -117,37 +169,77 @@ export default function AddCarPage() {
                 </div>
             </div>
 
-            {/* Form */}
             <form onSubmit={handleSubmit} className="bg-white rounded-[3rem] p-8 md:p-12 shadow-2xl shadow-black/5 border border-gray-100">
                 <div className="space-y-12">
-                    {/* Basic Info */}
-                    <AdminFormSection
-                        title="Basic Information"
-                        description="Core details of the vehicle"
-                    >
-                        <AdminInput label="Car Name" placeholder="e.g. 911 GT3" required />
-                        <AdminSelect label="Brand" options={brands} required />
-                        <AdminSelect label="Category" options={categories} required />
-                        <AdminInput label="Price Per Day ($)" type="number" placeholder="e.g. 800" required />
+                    <AdminFormSection title="Basic Information" description="Core details of the vehicle">
+                        <AdminInput
+                            label="Car Name"
+                            placeholder="e.g. 911 GT3"
+                            required
+                            value={formData.name}
+                            onChange={(e) => updateField('name', e.target.value)}
+                        />
+                        <AdminSelect
+                            label="Brand"
+                            options={brands}
+                            required
+                            value={formData.brand}
+                            onChange={(e) => updateField('brand', e.target.value)}
+                        />
+                        <AdminSelect
+                            label="Category"
+                            options={categories}
+                            required
+                            value={formData.category}
+                            onChange={(e) => updateField('category', e.target.value)}
+                        />
+                        <AdminInput
+                            label="Price Per Day (₹)"
+                            type="number"
+                            placeholder="e.g. 50000"
+                            required
+                            value={formData.pricePerDay}
+                            onChange={(e) => updateField('pricePerDay', e.target.value)}
+                        />
                     </AdminFormSection>
 
-                    {/* Specifications */}
-                    <AdminFormSection
-                        title="Specifications"
-                        description="Technical details and capacity"
-                    >
-                        <AdminSelect label="Fuel Type" options={fuelTypes} required />
-                        <AdminSelect label="Transmission" options={transmissions} required />
-                        <AdminInput label="Total Seats" type="number" placeholder="e.g. 2" required />
-                        <div className="hidden md:block" /> {/* Spacer */}
-                        <AdminTextarea label="Car Description" placeholder="Describe the vehicle's unique selling points and experience..." required />
+                    <AdminFormSection title="Specifications" description="Technical details and capacity">
+                        <AdminSelect
+                            label="Fuel Type"
+                            options={fuelTypes}
+                            required
+                            value={formData.fuelType}
+                            onChange={(e) => updateField('fuelType', e.target.value)}
+                        />
+                        <AdminSelect
+                            label="Transmission"
+                            options={transmissions}
+                            required
+                            value={formData.transmission}
+                            onChange={(e) => updateField('transmission', e.target.value)}
+                        />
+                        <AdminInput
+                            label="Total Seats"
+                            type="number"
+                            placeholder="e.g. 2"
+                            required
+                            value={formData.seats}
+                            onChange={(e) => updateField('seats', e.target.value)}
+                        />
+                        <div className="hidden md:block" />
+                        <AdminTextarea
+                            label="Car Description"
+                            placeholder="Describe the vehicle's unique selling points..."
+                            required
+                            value={formData.description}
+                            onChange={(e) => updateField('description', e.target.value)}
+                        />
                     </AdminFormSection>
 
-                    {/* Features */}
                     <div className="space-y-6">
                         <div>
                             <h3 className="text-xl font-black text-black uppercase tracking-tighter">Premium Features</h3>
-                            <p className="text-gray-400 font-bold uppercase text-[10px] tracking-widest mt-1">Select all that apply to this vehicle</p>
+                            <p className="text-gray-400 font-bold uppercase text-[10px] tracking-widest mt-1">Select all that apply</p>
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                             {allFeatures.map((feature) => (
@@ -157,16 +249,11 @@ export default function AddCarPage() {
                                     onClick={() => toggleFeature(feature)}
                                     className={`
                                         p-6 rounded-[2rem] border transition-all flex items-center justify-between group
-                                        ${features.includes(feature)
-                                            ? "border-black bg-black text-white shadow-xl shadow-black/10"
-                                            : "border-gray-100 bg-gray-50 hover:bg-white hover:border-gray-200 text-gray-500"}
+                                        ${features.includes(feature) ? "border-black bg-black text-white" : "border-gray-100 bg-gray-50 text-gray-500"}
                                     `}
                                 >
                                     <span className="font-bold uppercase text-[10px] tracking-widest">{feature}</span>
-                                    <div className={`
-                                        w-6 h-6 rounded-full flex items-center justify-center transition-colors
-                                        ${features.includes(feature) ? "bg-white text-black" : "bg-white text-transparent group-hover:text-gray-100"}
-                                    `}>
+                                    <div className={`w-6 h-6 rounded-full flex items-center justify-center ${features.includes(feature) ? "bg-white text-black" : "bg-white text-transparent"}`}>
                                         <Check size={14} />
                                     </div>
                                 </button>
@@ -174,32 +261,26 @@ export default function AddCarPage() {
                         </div>
                     </div>
 
-                    {/* Images */}
                     <ImageUpload images={images} setImages={setImages} />
 
-                    {/* Submit Section */}
                     <div className="pt-10 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-6">
                         <div className="flex items-center gap-3 text-gray-400 font-bold uppercase text-[10px] tracking-widest">
-                            <CheckCircle2 size={16} className="text-green-500" /> All fields are required for listing
+                            <CheckCircle2 size={16} className="text-green-500" /> All fields are required
                         </div>
                         <div className="flex items-center gap-4 w-full sm:w-auto">
                             <button
                                 type="button"
                                 onClick={() => router.back()}
-                                className="flex-1 sm:flex-none px-10 py-5 rounded-2xl font-black uppercase text-xs tracking-widest text-gray-400 hover:text-black hover:bg-gray-50 transition-all underline decoration-2 underline-offset-8"
+                                className="px-10 py-5 rounded-2xl font-black uppercase text-xs text-gray-400 hover:text-black transition-all"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 disabled={isSubmitting}
-                                className="flex-1 sm:flex-none px-12 py-5 bg-black text-white rounded-2xl font-black uppercase text-xs tracking-widest hover:scale-105 active:scale-95 transition-all shadow-2xl shadow-black/20 flex items-center justify-center gap-3 disabled:opacity-70"
+                                className="flex-1 sm:flex-none px-12 py-5 bg-black text-white rounded-2xl font-black uppercase text-xs tracking-widest hover:scale-105 transition-all disabled:opacity-70 flex items-center justify-center gap-3"
                             >
-                                {isSubmitting ? (
-                                    <>Processing...</>
-                                ) : (
-                                    <>Add Vehicle <Plus size={18} /></>
-                                )}
+                                {isSubmitting ? "Processing..." : <>Add Vehicle <Plus size={18} /></>}
                             </button>
                         </div>
                     </div>
